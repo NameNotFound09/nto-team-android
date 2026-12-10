@@ -18,12 +18,13 @@ private class LoginModel(private val container: AppContainer) : ViewModel() {
     var error by mutableStateOf<String?>(null)
     fun login(done: () -> Unit) {
         if (busy) return
+        val submittedCode = code
         busy = true
         error = null
         viewModelScope.launch {
             try {
-                when (RequestsApi(container.httpClient).auth(code)) {
-                    is ApiResult.Success -> { container.session.save(code); done() }
+                when (RequestsApi(container.httpClient).auth(submittedCode)) {
+                    is ApiResult.Success -> { container.session.save(submittedCode); done() }
                     else -> error = "Не удалось войти. Проверьте код и соединение"
                 }
             } finally { busy = false }
@@ -39,7 +40,7 @@ fun LoginScreen(container: AppContainer, sessionExpired: Boolean, onLoggedIn: ()
         Spacer(Modifier.height(24.dp))
         if (sessionExpired) Text("Сессия завершена", Modifier.testTag(TestIds.AUTH_SESSION_EXPIRED))
         OutlinedTextField(model.code, { model.code = it; model.error = null },
-            label = { Text("Код сотрудника") }, singleLine = true,
+            label = { Text("Код сотрудника") }, singleLine = true, enabled = !model.busy,
             modifier = Modifier.fillMaxWidth().testTag(TestIds.AUTH_CODE))
         model.error?.let { Text(it, Modifier.testTag(TestIds.AUTH_ERROR), color = MaterialTheme.colorScheme.error) }
         Button({ model.login(onLoggedIn) }, enabled = !model.busy && Regex("[A-Za-z0-9]{4}").matches(model.code),
@@ -47,3 +48,4 @@ fun LoginScreen(container: AppContainer, sessionExpired: Boolean, onLoggedIn: ()
         if (model.busy) CircularProgressIndicator(Modifier.testTag(TestIds.AUTH_LOADING))
     }
 }
+
